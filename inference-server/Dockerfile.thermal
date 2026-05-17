@@ -1,0 +1,15 @@
+# syntax=docker/dockerfile:1.7
+FROM traffic-python-base:latest
+
+WORKDIR /workspace/src/inference-server
+
+COPY common /workspace/src/common
+COPY inference-server /workspace/src/inference-server
+COPY yolo_ir.pt /models/thermal.pt
+
+ENV PROJECT_ROOT=/workspace
+ENV PYTHONPATH=/workspace/src/inference-server:/workspace/src
+ENV MODEL_MODALITY=thermal
+ENV MODEL_PATH=/models/thermal.pt
+
+CMD ["uvicorn", "inference_app.main:app", "--host", "0.0.0.0", "--port", "9000"]

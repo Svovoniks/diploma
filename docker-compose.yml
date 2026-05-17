@@ -1,0 +1,139 @@
+services:
+  postgres:
+    image: traffic-postgres:latest
+    build:
+      context: ./postgres
+      dockerfile: Dockerfile
+    environment:
+      POSTGRES_DB: traffic
+      POSTGRES_USER: traffic
+      POSTGRES_PASSWORD: traffic
+    ports:
+      - "5432:5432"
+    volumes:
+      - traffic-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U traffic -d traffic"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:3.7.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports:
+      - "9092:9092"
+
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    environment:
+      MTX_WEBRTCADDITIONALHOSTS: localhost
+    ports:
+      - "8554:8554"
+      - "8888:8888"
+      - "8889:8889"
+      - "8189:8189/udp"
+
+  backend:
+    image: traffic-backend:latest
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://traffic:traffic@postgres:5432/traffic
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: vehicle-traffic-metrics
+      MEDIAMTX_WEBRTC_BASE_URL: http://localhost:8889
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      mediamtx:
+        condition: service_started
+
+  worker:
+    image: traffic-worker:latest
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://traffic:traffic@postgres:5432/traffic
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: vehicle-traffic-metrics
+      INFERENCE_GATEWAY_URL: http://inference-gateway:9100
+      MEDIAMTX_RTSP_URL: rtsp://mediamtx:8554
+      WORKER_ID: worker-1
+      WORKER_MAX_STREAMS: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      mediamtx:
+        condition: service_started
+      inference-gateway:
+        condition: service_started
+
+  yolo-rgb-1:
+    image: traffic-yolo-rgb:latest
+    build:
+      context: .
+      dockerfile: inference-server/Dockerfile.rgb
+    gpus: all
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+
+  yolo-thermal-1:
+    image: traffic-yolo-thermal:latest
+    build:
+      context: .
+      dockerfile: inference-server/Dockerfile.thermal
+    gpus: all
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+
+  inference-gateway:
+    image: traffic-inference-gateway:latest
+    build:
+      context: ./inference-gateway
+      dockerfile: Dockerfile
+    ports:
+      - "9100:9100"
+    depends_on:
+      - yolo-rgb-1
+      - yolo-thermal-1
+
+  frontend:
+    image: traffic-frontend:latest
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE: /api
+        VITE_MEDIAMTX_WEBRTC_BASE: http://localhost:8889
+    environment:
+      BACKEND_UPSTREAM: http://backend:8000
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  traffic-postgres:

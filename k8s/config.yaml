@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: traffic-secrets
+type: Opaque
+stringData:
+  postgres-db: traffic
+  postgres-user: traffic
+  postgres-password: traffic
+  database-url: postgresql+psycopg://traffic:traffic@postgres:5432/traffic
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: traffic-config
+data:
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  KAFKA_TOPIC: vehicle-traffic-metrics
+  MEDIAMTX_RTSP_URL: rtsp://mediamtx:8554
+  MEDIAMTX_WEBRTC_BASE_URL: http://localhost:8889
+  INFERENCE_GATEWAY_URL: http://ingress-nginx-controller.ingress-nginx.svc.cluster.local
+  VITE_API_BASE: /api
+  VITE_MEDIAMTX_WEBRTC_BASE: http://localhost:8889
+  FRONTEND_BACKEND_UPSTREAM: http://backend:8000
+  WORKER_MAX_STREAMS: "3"

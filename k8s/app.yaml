@@ -1,0 +1,264 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          image: traffic-backend:latest
+          imagePullPolicy: Never
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: traffic-secrets
+                  key: database-url
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                configMapKeyRef:
+                  name: traffic-config
+                  key: KAFKA_BOOTSTRAP_SERVERS
+            - name: KAFKA_TOPIC
+              valueFrom:
+                configMapKeyRef:
+                  name: traffic-config
+                  key: KAFKA_TOPIC
+            - name: MEDIAMTX_WEBRTC_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: traffic-config
+                  key: MEDIAMTX_WEBRTC_BASE_URL
+          ports:
+            - containerPort: 8000
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: traffic-worker:latest
+          imagePullPolicy: Never
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: traffic-secrets
+                  key: database-url
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                configMapKeyRef:
+                  name: traffic-config
+                  key: KAFKA_BOOTSTRAP_SERVERS
+            - name: KAFKA_TOPIC
+              valueFrom:
+                configMapKeyRef:
+                  name: traffic-config
+                  key: KAFKA_TOPIC
+            - name: INFERENCE_GATEWAY_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: traffic-config
+                  key: INFERENCE_GATEWAY_URL
+            - name: MEDIAMTX_RTSP_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: traffic-config
+                  key: MEDIAMTX_RTSP_URL
+            - name: WORKER_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: WORKER_MAX_STREAMS
+              valueFrom:
+                configMapKeyRef:
+                  name: traffic-config
+                  key: WORKER_MAX_STREAMS
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: yolo-rgb
+spec:
+  selector:
+    app: yolo-rgb
+  ports:
+    - name: http
+      port: 9000
+      targetPort: 9000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: yolo-rgb
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: yolo-rgb
+  template:
+    metadata:
+      labels:
+        app: yolo-rgb
+    spec:
+      containers:
+        - name: yolo-rgb
+          image: traffic-yolo-rgb:latest
+          imagePullPolicy: Never
+          env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: all
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: compute,utility
+          ports:
+            - containerPort: 9000
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          # resources:
+          #   limits:
+          #     nvidia.com/gpu: "1"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: yolo-thermal
+spec:
+  selector:
+    app: yolo-thermal
+  ports:
+    - name: http
+      port: 9000
+      targetPort: 9000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: yolo-thermal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: yolo-thermal
+  template:
+    metadata:
+      labels:
+        app: yolo-thermal
+    spec:
+      containers:
+        - name: yolo-thermal
+          image: traffic-yolo-thermal:latest
+          imagePullPolicy: Never
+          env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: all
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: compute,utility
+          ports:
+            - containerPort: 9000
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          # resources:
+          #   limits:
+          #     nvidia.com/gpu: "1"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-nodeport
+spec:
+  type: NodePort
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      nodePort: 30573
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: traffic-frontend:latest
+          imagePullPolicy: Never
+          env:
+            - name: BACKEND_UPSTREAM
+              valueFrom:
+                configMapKeyRef:
+                  name: traffic-config
+                  key: FRONTEND_BACKEND_UPSTREAM
+          ports:
+            - containerPort: 80
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 5

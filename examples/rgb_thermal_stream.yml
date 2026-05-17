@@ -1,0 +1,29 @@
+name: Ostre RGB Thermal
+rgb_url: rtsp://example/rgb
+thermal_url: rtsp://example/thermal
+calibration:
+  calibration_points:
+    - { image_x: 0, image_y: 0, world_x: 0, world_y: 0 }
+    - { image_x: 10, image_y: 0, world_x: 10, world_y: 0 }
+    - { image_x: 10, image_y: 10, world_x: 10, world_y: 10 }
+    - { image_x: 0, image_y: 10, world_x: 0, world_y: 10 }
+  counting_lines:
+    - id: main
+      p1: { x: 0, y: 5 }
+      p2: { x: 10, y: 5 }
+  homThermalToRGB:
+    - [0.9513234982326897, -0.010239489512243946, 6.635973723123253]
+    - [-0.007464100760334477, 0.8705598113993087, 48.93403093155048]
+    - [0.00013516027611631043, -0.00016509817782171463, 0.9917338064599565]
+  rgbCamMat:
+    - [1., 0., 320.]
+    - [0., 1., 240.]
+    - [0., 0., 1.]
+  thremalCamMat:
+    - [1., 0., 320.]
+    - [0., 1., 240.]
+    - [0., 0., 1.]
+  rgbDistCoeff:
+    - [-1.0085241118641660e-06, 1.8045549863346849e-12, 0., 0.]
+  thremalDistCoeff:
+    - [-1.6116975759943711e-06, 4.6658587174349484e-12, 0., 0.]

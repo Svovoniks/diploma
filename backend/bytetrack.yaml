@@ -1,0 +1,14 @@
+# Vehicle-oriented ByteTrack settings for Ultralytics mode="track".
+tracker_type: bytetrack
+
+# Keep clean detections as the primary association signal, but still let
+# weaker boxes recover an already-known car after short occlusion.
+track_high_thresh: 0.45
+track_low_thresh: 0.05
+new_track_thresh: 0.55
+
+# Keep lost tracks alive longer than the Ultralytics default of 30 frames.
+# This is frame-count based, so tune alongside TARGET_PROCESSING_FPS.
+track_buffer: 90
+match_thresh: 0.85
+fuse_score: True
